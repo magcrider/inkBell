@@ -1,9 +1,11 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
 }
 
 android {
-    namespace = "com.magcrider.magicheadsup"
+    namespace = "com.magicbit.inkbell"
     compileSdk {
         version = release(36) {
             minorApiLevel = 1
@@ -11,22 +13,25 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.magcrider.magicheadsup"
+        applicationId = "com.magicbit.inkbell"
         minSdk = 33
         targetSdk = 36
         versionCode = 1
-        versionName = "1.0"
+        versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    val localPropsFile = rootProject.file("local.properties")
+    val localProps = Properties()
+    if (localPropsFile.exists()) localProps.load(localPropsFile.reader())
+
     signingConfigs {
         create("release") {
-            // Set these via environment variables or local.properties — never commit keystore to git
-            storeFile = file(System.getenv("KEYSTORE_PATH") ?: "magicheadsup.keystore")
-            storePassword = System.getenv("KEYSTORE_PASSWORD") ?: ""
-            keyAlias = System.getenv("KEY_ALIAS") ?: "magicheadsup"
-            keyPassword = System.getenv("KEY_PASSWORD") ?: ""
+            storeFile = file(localProps.getProperty("KEYSTORE_PATH", "inkbell.keystore"))
+            storePassword = localProps.getProperty("KEYSTORE_PASSWORD", "")
+            keyAlias = localProps.getProperty("KEY_ALIAS", "inkbell")
+            keyPassword = localProps.getProperty("KEY_PASSWORD", "")
         }
     }
 

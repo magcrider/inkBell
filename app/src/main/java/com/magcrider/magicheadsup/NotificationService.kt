@@ -1,4 +1,4 @@
-package com.magcrider.magicheadsup
+package com.magicbit.inkbell
 
 import android.app.Notification
 import android.app.NotificationManager
@@ -24,7 +24,7 @@ class NotificationService : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification?) { refresh() }
     override fun onNotificationRemoved(sbn: StatusBarNotification?) { refresh() }
 
-    fun dismiss(key: String) = cancelNotification(key)
+    fun dismiss(key: String) = runCatching { cancelNotification(key) }
 
     fun dismissAll() {
         NotificationRepository.getAll().forEach { item ->
@@ -48,7 +48,21 @@ class NotificationService : NotificationListenerService() {
         pm: PackageManager,
         ranking: Ranking
     ): NotificationItem? {
-        val extras = sbn.notification?.extras ?: return null
+        val notif = sbn.notification ?: return null
+
+        // Skip our own foreground service notification — no point showing it in the panel
+        // Test notifications (channel "inkbell_test") are allowed through intentionally
+        if (sbn.packageName == packageName && notif.channelId == "inkbell") return null
+
+        // Skip group summaries — they duplicate individual notifications (Gmail, WhatsApp, etc.)
+        if (notif.flags and Notification.FLAG_GROUP_SUMMARY != 0) return null
+
+        // TODO: Add "Hide ongoing notifications" toggle in Settings
+        //  Wire to SharedPreferences("inkbell_prefs", "hide_ongoing", false)
+        //  When enabled: if (sbn.isOngoing) return null
+        //  Affects: music players, navigation, health trackers, timers
+
+        val extras = notif.extras ?: return null
         val title = extras.getString(Notification.EXTRA_TITLE)?.takeIf { it.isNotBlank() } ?: return null
         val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: ""
         val appName = try {
@@ -56,8 +70,8 @@ class NotificationService : NotificationListenerService() {
         } catch (e: PackageManager.NameNotFoundException) { sbn.packageName }
 
         val silent = try {
-            currentRanking?.getRanking(sbn.key, ranking) == true &&
-                ranking.importance < NotificationManager.IMPORTANCE_DEFAULT
+            currentRanking?.getRanking(sbn.key, ranking) == true
+                && ranking.importance < NotificationManager.IMPORTANCE_DEFAULT
         } catch (e: Exception) { false }
 
         return NotificationItem(
@@ -67,7 +81,8 @@ class NotificationService : NotificationListenerService() {
             title = title,
             text = text,
             timestamp = sbn.postTime,
-            isSilent = silent
+            isSilent = silent,
+            contentIntent = notif.contentIntent
         )
     }
 }

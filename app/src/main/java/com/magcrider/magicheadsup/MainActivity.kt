@@ -1,8 +1,6 @@
-package com.magcrider.magicheadsup
+package com.magicbit.inkbell
 
 import android.Manifest
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -16,12 +14,10 @@ import android.widget.Switch
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 
 class MainActivity : AppCompatActivity() {
 
-    private val TEST_CHANNEL = "mhu_test"
     private var inRepairMode = false
 
     private val requestNotifPermission =
@@ -36,7 +32,6 @@ class MainActivity : AppCompatActivity() {
             requestNotifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
 
-        // If already set up and opened normally (not from settings button), go straight to panel
         val fromSettings = intent.getBooleanExtra("show_settings", false)
         if (!fromSettings && allPermissionsGranted()) {
             launchPanel()
@@ -45,7 +40,6 @@ class MainActivity : AppCompatActivity() {
 
         setupOnboardingButtons()
         setupSettingsSection()
-        createTestChannel()
     }
 
     @Suppress("DEPRECATION")
@@ -55,7 +49,6 @@ class MainActivity : AppCompatActivity() {
             showSection(settings = true)
             return
         }
-        // Return to the notification panel when leaving settings
         val fromSettings = intent.getBooleanExtra("show_settings", false)
         if (fromSettings || allPermissionsGranted()) {
             startService(Intent(this, OverlayService::class.java).apply { action = "SHOW_PANEL" })
@@ -66,9 +59,7 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         val fromSettings = intent.getBooleanExtra("show_settings", false)
-        if (!fromSettings) {
-            launchPanel()
-        }
+        if (!fromSettings) launchPanel()
     }
 
     override fun onResume() {
@@ -79,12 +70,8 @@ class MainActivity : AppCompatActivity() {
     // ── Section management ─────────────────────────────────────────────────────
 
     private fun refreshSections() {
-        if (allPermissionsGranted()) {
-            showSection(settings = true)
-        } else {
-            showSection(settings = false)
-            updateOnboardingStatus()
-        }
+        if (allPermissionsGranted()) showSection(settings = true)
+        else { showSection(settings = false); updateOnboardingStatus() }
     }
 
     private fun showSection(settings: Boolean) {
@@ -104,9 +91,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btn_grant_listener).setOnClickListener {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         }
-        findViewById<Button>(R.id.btn_start).setOnClickListener {
-            launchPanel()
-        }
+        findViewById<Button>(R.id.btn_start).setOnClickListener { launchPanel() }
     }
 
     private fun updateOnboardingStatus() {
@@ -124,9 +109,10 @@ class MainActivity : AppCompatActivity() {
     // ── Settings ───────────────────────────────────────────────────────────────
 
     private fun setupSettingsSection() {
-        val prefs = getSharedPreferences("mhu_prefs", MODE_PRIVATE)
+        val prefs = getSharedPreferences("inkbell_prefs", MODE_PRIVATE)
+
         val switchIcon = findViewById<Switch>(R.id.switch_show_icon)
-        switchIcon.isChecked = prefs.getBoolean("show_icon", true)
+        switchIcon.isChecked = prefs.getBoolean("show_icon", false)
         switchIcon.setOnCheckedChangeListener { _, checked ->
             prefs.edit().putBoolean("show_icon", checked).apply()
             startService(Intent(this, OverlayService::class.java).apply {
@@ -134,7 +120,6 @@ class MainActivity : AppCompatActivity() {
             })
         }
 
-        // Font size slider
         val scaleLabels = arrayOf("XS", "Small", "Normal", "Large", "XL", "XXL", "Max")
         val tvFontLabel = findViewById<TextView>(R.id.tv_font_label)
         val seekFont = findViewById<SeekBar>(R.id.seek_font_scale)
@@ -151,34 +136,10 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
-        // Show test section only in debug builds
-        findViewById<View>(R.id.section_test).visibility =
-            if (BuildConfig.DEBUG) View.VISIBLE else View.GONE
-
-        // Repair button — show onboarding section again
         findViewById<Button>(R.id.btn_repair).setOnClickListener {
             inRepairMode = true
             showSection(settings = false)
             updateOnboardingStatus()
-        }
-
-        val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-        findViewById<Button>(R.id.btn_test_single).setOnClickListener {
-            postNotif(nm, 1, "Reminder", "Don't forget your 3pm meeting")
-        }
-        findViewById<Button>(R.id.btn_test_group).setOnClickListener {
-            postNotif(nm, 10, "WhatsApp", "Hey! Are you coming tonight?")
-            postNotif(nm, 11, "WhatsApp", "Just send me a message when ready")
-            postNotif(nm, 12, "WhatsApp", "Ok I'll wait")
-        }
-        findViewById<Button>(R.id.btn_test_mixed).setOnClickListener {
-            postNotif(nm, 20, "Gmail", "Your order has shipped")
-            postNotif(nm, 21, "Slack", "New message in #general")
-            postNotif(nm, 22, "Calendar", "Meeting starts in 15 minutes")
-        }
-        findViewById<Button>(R.id.btn_test_clear).setOnClickListener {
-            (10..22).forEach { nm.cancel(it) }
-            nm.cancel(1)
         }
     }
 
@@ -197,22 +158,5 @@ class MainActivity : AppCompatActivity() {
         val flat = Settings.Secure.getString(contentResolver,
             "enabled_notification_listeners") ?: return false
         return flat.contains(cn.flattenToString())
-    }
-
-    private fun createTestChannel() {
-        val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-        if (nm.getNotificationChannel(TEST_CHANNEL) == null) {
-            nm.createNotificationChannel(NotificationChannel(
-                TEST_CHANNEL, "MagicHeadsUp Tests", NotificationManager.IMPORTANCE_DEFAULT))
-        }
-    }
-
-    private fun postNotif(nm: NotificationManager, id: Int, title: String, text: String) {
-        val n = NotificationCompat.Builder(this, TEST_CHANNEL)
-            .setContentTitle(title)
-            .setContentText(text)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .build()
-        nm.notify(id, n)
     }
 }

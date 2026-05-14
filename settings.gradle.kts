@@ -22,5 +22,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "MagicHeadsUp"
+rootProject.name = "inkBell"
 include(":app")

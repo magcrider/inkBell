@@ -1,12 +1,12 @@
 <resources>
-    <string name="app_name">MagicHeadsUp</string>
+    <string name="app_name">inkBell</string>
     <string name="setup_subtitle">Grant permissions to enable the notification overlay</string>
     <string name="overlay_permission">Draw over other apps</string>
     <string name="notification_access">Notification access</string>
     <string name="grant">Grant</string>
     <string name="granted">✓ Granted</string>
     <string name="not_granted">Not granted</string>
-    <string name="start_service">Use MagicHeadsUp</string>
+    <string name="start_service">Use inkBell</string>
     <string name="service_running">Notification overlay active</string>
     <string name="notifications">HeadsUp</string>
     <string name="dismiss_all">Dismiss all</string>

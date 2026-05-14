@@ -1,8 +1,10 @@
-package com.magcrider.magicheadsup
+package com.magicbit.inkbell
 
 import android.app.*
+import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.os.Build
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
@@ -34,7 +36,7 @@ class OverlayService : Service() {
     private val iconCache = mutableMapOf<String, android.graphics.drawable.Drawable>()
 
     companion object {
-        const val CHANNEL_ID = "magicheadsup"
+        const val CHANNEL_ID = "inkbell"
         const val NOTIF_ID = 1
     }
 
@@ -49,8 +51,8 @@ class OverlayService : Service() {
     }
 
     private fun applyIconVisibility() {
-        val prefs = getSharedPreferences("mhu_prefs", MODE_PRIVATE)
-        val show = prefs.getBoolean("show_icon", true)
+        val prefs = getSharedPreferences("inkbell_prefs", MODE_PRIVATE)
+        val show = prefs.getBoolean("show_icon", false)
         val iconExists = iconView != null
         if (show && !iconExists) {
             addFloatingIcon()
@@ -68,8 +70,8 @@ class OverlayService : Service() {
             startForeground(NOTIF_ID, buildForegroundNotif(),
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING)
         }
-        val prefs = getSharedPreferences("mhu_prefs", MODE_PRIVATE)
-        if (prefs.getBoolean("show_icon", true)) runCatching { addFloatingIcon() }
+        val prefs = getSharedPreferences("inkbell_prefs", MODE_PRIVATE)
+        if (prefs.getBoolean("show_icon", false)) runCatching { addFloatingIcon() }
         NotificationRepository.onChange = { ui.post { onNotificationsChanged() } }
     }
 
@@ -138,7 +140,7 @@ class OverlayService : Service() {
         if (isPanelVisible) return
         panelView?.let { runCatching { wm.removeView(it) }; panelView = null }
         val scaleValues = floatArrayOf(0.85f, 1.0f, 1.15f, 1.3f, 1.5f, 1.7f, 2.0f)
-        val idx = getSharedPreferences("mhu_prefs", MODE_PRIVATE).getInt("font_scale_index", 2)
+        val idx = getSharedPreferences("inkbell_prefs", MODE_PRIVATE).getInt("font_scale_index", 2)
         fontScale = scaleValues[idx.coerceIn(0, scaleValues.size - 1)]
         val view = LayoutInflater.from(this).inflate(R.layout.overlay_panel, null)
         val params = WindowManager.LayoutParams(
@@ -333,11 +335,9 @@ class OverlayService : Service() {
 
     private fun loadIcon(pkg: String, imageView: ImageView) {
         iconCache[pkg]?.let { imageView.setImageDrawable(it); return }
-        Thread {
-            val d = runCatching { packageManager.getApplicationIcon(pkg) }.getOrNull()
-            d?.let { iconCache[pkg] = it }
-            ui.post { d?.let { imageView.setImageDrawable(it) } }
-        }.start()
+        // Synchronous load — packageManager.getApplicationIcon reads from system cache, very fast
+        val d = runCatching { packageManager.getApplicationIcon(pkg) }.getOrNull()
+        d?.let { iconCache[pkg] = it; imageView.setImageDrawable(it) }
     }
 
     private fun buildNotifContent(item: NotificationItem): View {
@@ -350,7 +350,7 @@ class OverlayService : Service() {
                 NotificationService.instance?.dismiss(item.key)
             },
             onTap = {
-                launchApp(item.packageName)
+                openNotification(item)
                 NotificationService.instance?.dismiss(item.key)
                 hidePanel()
             }
@@ -427,6 +427,7 @@ class OverlayService : Service() {
     // Swipe individual notification row
     private fun setupItemSwipe(card: View, onDismiss: () -> Unit, onTap: () -> Unit) {
         var startX = 0f; var isDragging = false
+        var dismissed = false
         card.setOnTouchListener { v, e ->
             when (e.action) {
                 MotionEvent.ACTION_DOWN -> { startX = e.rawX; isDragging = false; true }
@@ -438,20 +439,29 @@ class OverlayService : Service() {
                     }
                     if (isDragging) {
                         v.translationX = dx
-                        v.alpha = 1f - minOf(kotlin.math.abs(dx) / (v.width * 0.6f), 1f)
+                        v.alpha = 1f - minOf(kotlin.math.abs(dx) / (v.width.coerceAtLeast(1) * 0.6f), 1f)
                     }
                     isDragging
                 }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                MotionEvent.ACTION_CANCEL -> {
+                    // View removed mid-gesture — reset cleanly, never dismiss
+                    scrollViewParent(v)?.requestDisallowInterceptTouchEvent(false)
+                    v.translationX = 0f; v.alpha = 1f; isDragging = false
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
                     scrollViewParent(v)?.requestDisallowInterceptTouchEvent(false)
                     if (isDragging) {
-                        if (kotlin.math.abs(v.translationX) > v.width * 0.35f) {
+                        val threshold = v.width.coerceAtLeast(1) * 0.35f
+                        if (kotlin.math.abs(v.translationX) > threshold && !dismissed) {
+                            dismissed = true
                             v.visibility = View.INVISIBLE
-                            onDismiss()
+                            runCatching { onDismiss() }
                         } else {
                             v.translationX = 0f; v.alpha = 1f
                         }
-                    } else if (e.action == MotionEvent.ACTION_UP) {
+                        isDragging = false
+                    } else {
                         onTap()
                     }
                     true
@@ -483,17 +493,20 @@ class OverlayService : Service() {
                     }
                     isDragging
                 }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                MotionEvent.ACTION_CANCEL -> {
                     scrollViewParent(v)?.requestDisallowInterceptTouchEvent(false)
-                    if (isDragging) {
-                        if (kotlin.math.abs(v.translationX) > v.width * 0.35f) {
-                            v.visibility = View.INVISIBLE
-                            items.forEach { NotificationService.instance?.dismiss(it.key) }
-                        } else {
-                            v.translationX = 0f; v.alpha = 1f
-                        }
+                    v.translationX = 0f; v.alpha = 1f; isDragging = false; false
+                }
+                MotionEvent.ACTION_UP -> {
+                    scrollViewParent(v)?.requestDisallowInterceptTouchEvent(false)
+                    val wasD = isDragging; isDragging = false
+                    if (wasD && kotlin.math.abs(v.translationX) > v.width.coerceAtLeast(1) * 0.35f) {
+                        v.visibility = View.INVISIBLE
+                        runCatching { items.forEach { NotificationService.instance?.dismiss(it.key) } }
+                    } else if (wasD) {
+                        v.translationX = 0f; v.alpha = 1f
                     }
-                    isDragging // only consume if we were dragging
+                    wasD
                 }
                 else -> false
             }
@@ -510,6 +523,30 @@ class OverlayService : Service() {
     }
 
     // ── Helpers ────────────────────────────────────────────────────────────────
+
+    @SuppressLint("NewApi")
+    private fun openNotification(item: NotificationItem) {
+        val pi = item.contentIntent ?: run { launchApp(item.packageName); return }
+
+        val success = runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                // API 34+ (Android 14+): explicitly permit background activity launch
+                // This is the correct way to fire notification contentIntents from a service
+                val opts = ActivityOptions.makeBasic().apply {
+                    setPendingIntentBackgroundActivityStartMode(
+                        ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+                    )
+                }
+                pi.send(this, 0, null, null, null, null, opts.toBundle())
+            } else {
+                // API 33: best-effort send; may be blocked by background launch restrictions
+                pi.send()
+            }
+            true
+        }.getOrDefault(false)
+
+        if (!success) launchApp(item.packageName)
+    }
 
     private fun launchApp(pkg: String) {
         packageManager.getLaunchIntentForPackage(pkg)
@@ -530,7 +567,7 @@ class OverlayService : Service() {
         (value * resources.displayMetrics.density).toInt()
 
     private fun createChannel() {
-        val ch = NotificationChannel(CHANNEL_ID, "MagicHeadsUp", NotificationManager.IMPORTANCE_LOW)
+        val ch = NotificationChannel(CHANNEL_ID, "inkBell", NotificationManager.IMPORTANCE_LOW)
             .apply { description = "Overlay service" }
         (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(ch)
     }

@@ -1,4 +1,4 @@
-package com.magcrider.magicheadsup
+package com.magicbit.inkbell
 
 import android.content.BroadcastReceiver
 import android.content.Context

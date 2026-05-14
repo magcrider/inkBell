@@ -1,4 +1,4 @@
-package com.magcrider.magicheadsup
+package com.magicbit.inkbell
 
 data class NotificationItem(
     val key: String,
@@ -7,7 +7,8 @@ data class NotificationItem(
     val title: String,
     val text: String,
     val timestamp: Long,
-    val isSilent: Boolean = false
+    val isSilent: Boolean = false,
+    val contentIntent: android.app.PendingIntent? = null
 )
 
 object NotificationRepository {
