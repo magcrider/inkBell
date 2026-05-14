@@ -1,5 +1,9 @@
 <p align="center">
-  <img src="assets/logo.png" width="180" alt="inkBell">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/logo.png">
+    <img src="assets/logo.png" width="180" alt="inkBell" style="background:white; border-radius:16px; padding:8px">
+  </picture>
 </p>
 
 # 🔔 **inkBell**
@@ -75,6 +79,24 @@ E-ink Android devices like the Viwoods AiPaper ship with custom launchers that r
 - ⚙️ **Settings** — show/hide floating icon, font size, repair permissions
 - 🔁 **Auto-start** — starts automatically on device reboot
 - 🚫 **No duplicates** — group summary notifications are filtered out automatically
+
+---
+
+## 📸 Screenshots
+
+> Running on Viwoods AiPaper (Android 16, e-ink display)
+
+<p align="center">
+  <img src="assets/screenshots/panel.jpg" width="280" alt="Notification panel open">
+  &nbsp;&nbsp;
+  <img src="assets/screenshots/settings.jpg" width="280" alt="Settings screen">
+  &nbsp;&nbsp;
+  <img src="assets/screenshots/launcher.jpg" width="280" alt="inkBell icon in launcher">
+</p>
+
+<p align="center">
+  <em>Notification panel · Settings screen · inkBell icon in the Viwoods launcher</em>
+</p>
 
 ---
 
