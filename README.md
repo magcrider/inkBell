@@ -1,9 +1,5 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/logo.png">
-    <source media="(prefers-color-scheme: light)" srcset="assets/logo.png">
-    <img src="assets/logo.png" width="180" alt="inkBell" style="background:white; border-radius:16px; padding:8px">
-  </picture>
+  <img src="assets/logo.png" width="180" alt="inkBell">
 </p>
 
 # 🔔 **inkBell**
@@ -41,6 +37,31 @@ The author is **not responsible** for any unintended behavior, data loss, or dev
     <img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support on Ko-fi" height="50">
   </a>
 </p>
+
+---
+
+## ⚠️ VIWOODS AIPAPER — REQUIRED FIRST STEP
+
+> **If you are using a Viwoods AiPaper Reader, you must install the Notification Unlocker module before inkBell will work.**
+
+The Viwoods firmware ships with a hardcoded notification whitelist that silently blocks notifications from most apps at the system level — meaning they never reach **inkBell** in the first place. The Notification Unlocker removes that restriction.
+
+### 🔧 [Viwoods Notification Unlocker](https://github.com/magcrider/Viwoods-Notification-Unlocker)
+
+**What it does:** Patches the Viwoods system to allow all apps to deliver notifications normally.
+
+**Requirements:**
+- Unlocked bootloader
+- Magisk (root) installed
+- Firmware-specific ZIP (use the release matching your firmware version exactly)
+
+**Install order for Viwoods AiPaper:**
+1. Root your device with Magisk
+2. Install **Viwoods Notification Unlocker** via Magisk → Modules → Install from storage
+3. Reboot and verify notifications work (send yourself a WhatsApp message)
+4. Then install **inkBell**
+
+> **This step is NOT required on other Android e-ink devices.** It is specific to the Viwoods AiPaper firmware which blocks notifications by design.
 
 ---
 
